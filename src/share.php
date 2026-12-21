@@ -14,7 +14,9 @@ if (!$owner || !$owner['is_public']) {
 }
 
 $gStmt = $db->prepare("
-    SELECT ug.personal_note, g.*
+    SELECT ug.personal_note, g.*,
+           (SELECT COUNT(*) FROM game_images gi WHERE gi.game_id = g.id) AS img_count,
+           (SELECT file_path FROM game_images gi WHERE gi.game_id = g.id ORDER BY gi.id ASC LIMIT 1) AS first_img
     FROM user_games ug
     JOIN games g ON g.id = ug.game_id
     WHERE ug.user_id = :u
@@ -41,8 +43,15 @@ $games = $gStmt->fetchAll();
 <div class="container">
     <p class="muted"><?= count($games) ?> Spiel(e) in dieser Sammlung.</p>
     <div class="grid">
-        <?php foreach ($games as $g): ?>
-            <div class="card" style="margin-bottom:0;">
+        <?php foreach ($games as $g):
+            $boxImgs = json_decode($g['box_images_json'] ?? '{}', true) ?: [];
+            $thumb = $g['cover_url'] ?: ($boxImgs['front'] ?? ($g['first_img'] ?? ''));
+        ?>
+            <div class="card" style="margin-bottom:0; display:flex; flex-direction:column;">
+                <?php if ($thumb): ?>
+                    <img src="<?= e($thumb) ?>" alt="<?= e($g['title']) ?>"
+                         style="width:100%; height:160px; object-fit:cover; border-radius:6px; margin-bottom:10px; background:#14171b;">
+                <?php endif; ?>
                 <h3 style="margin-top:0; margin-bottom:6px;"><?= e($g['title']) ?></h3>
                 <?php if ($g['min_players'] || $g['playtime']): ?>
                     <div class="muted">
@@ -51,19 +60,17 @@ $games = $gStmt->fetchAll();
                     </div>
                 <?php endif; ?>
                 <?php if ($g['description']): ?>
-                    <p style="font-size:0.9rem;"><?= nl2br(e($g['description'])) ?></p>
+                    <p style="font-size:0.9rem; flex-grow:1;"><?= nl2br(e(mb_strimwidth($g['description'], 0, 140, '...'))) ?></p>
                 <?php endif; ?>
                 <?php if ($g['personal_note']): ?>
                     <p class="muted"><em>Notiz: <?= e($g['personal_note']) ?></em></p>
                 <?php endif; ?>
-                <?php if ($g['ean']): ?>
-                    <div class="muted">EAN: <code><?= e($g['ean']) ?></code></div>
-                <?php endif; ?>
-                <?php if ($g['asin']): ?>
-                    <div style="margin-top:12px;">
-                        <a class="btn secondary" target="_blank" href="https://www.amazon.de/dp/<?= urlencode($g['asin']) ?>">Auf Amazon ansehen</a>
-                    </div>
-                <?php endif; ?>
+                <div class="row" style="margin-top:12px;">
+                    <a class="btn" href="/game.php?id=<?= (int)$g['id'] ?>&u=<?= urlencode($slug) ?>">Details / Bilder</a>
+                    <?php if ($g['asin']): ?>
+                        <a class="btn secondary" target="_blank" href="https://www.amazon.de/dp/<?= urlencode($g['asin']) ?>">Amazon</a>
+                    <?php endif; ?>
+                </div>
             </div>
         <?php endforeach; ?>
     </div>

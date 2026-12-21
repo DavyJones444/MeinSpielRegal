@@ -76,5 +76,23 @@ function get_db(): PDO {
         ]);
     }
 
+    // Auto-Migration: 3D-Box-Texturen
+    $cols = $pdo->query("PRAGMA table_info(games)")->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('box_images_json', $cols, true)) {
+        $pdo->exec("ALTER TABLE games ADD COLUMN box_images_json TEXT");
+    }
+
+    // Auto-Migration: Tabelle für optionale 2D-Galerie-Bilder mit Titel
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS game_images (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            game_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            file_path TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+        );
+    ");
+
     return $pdo;
 }
