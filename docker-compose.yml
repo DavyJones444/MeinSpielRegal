@@ -1,0 +1,13 @@
+services:
+  boardgame-vault:
+    build: .
+    container_name: boardgame-vault
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8085}:80"
+    env_file:
+      - .env
+    volumes:
+      - ./src:/var/www/html
+      - ./data:/var/www/data
+      - ./uploads:/var/www/html/uploads
